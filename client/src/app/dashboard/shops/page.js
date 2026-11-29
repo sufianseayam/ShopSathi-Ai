@@ -10,6 +10,8 @@ export default function ShopsPage() {
   const [shops, setShops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const loadShops = useCallback(async () => {
     setLoading(true);
@@ -28,11 +30,14 @@ export default function ShopsPage() {
 
   async function removeShop(shop) {
     if (!window.confirm(`Delete “${shop.name}” and all its products? This cannot be undone.`)) return;
+    setActionError("");
+    setNotice("");
     try {
-      await apiRequest(`/shops/${shop._id}`, { method: "DELETE" });
+      const result = await apiRequest(`/shops/${shop._id}`, { method: "DELETE" });
       setShops((current) => current.filter((item) => item._id !== shop._id));
+      if (result?.warning) setNotice(result.warning);
     } catch (requestError) {
-      setError(requestError.message);
+      setActionError(requestError.message);
     }
   }
 
@@ -42,8 +47,14 @@ export default function ShopsPage() {
         <div><p className="text-sm font-bold uppercase tracking-widest text-blue-700">Your business</p><h2 className="mt-2 text-3xl font-black tracking-tight text-slate-950">My Shops</h2><p className="mt-2 text-slate-600">Each shop has its own product catalog.</p></div>
         <Link href="/dashboard/shops/create" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"><Plus size={18} /> Add shop</Link>
       </div>
-      <ErrorMessage>{error}</ErrorMessage>
-      {loading ? <LoadingState label="Loading your shops…" /> : shops.length === 0 ? (
+      {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
+      {notice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{notice}</p>}
+      {loading ? <LoadingState label="Loading your shops…" /> : error ? (
+        <div className="space-y-3">
+          <ErrorMessage>{error}</ErrorMessage>
+          <button type="button" onClick={loadShops} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Try again</button>
+        </div>
+      ) : shops.length === 0 ? (
         <EmptyState title="Your first shop starts here" description="Create a shop to organize products and manage its details." action={<Link href="/dashboard/shops/create" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white hover:bg-orange-600"><Plus size={17} /> Create a shop</Link>} />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">

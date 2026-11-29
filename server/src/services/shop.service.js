@@ -115,8 +115,19 @@ async function deleteShopWithoutTransaction(database, shop, ownerId) {
     throw new HttpError(404, "Shop not found.");
   }
 
-  await database.collection("products").deleteMany({ shopId: shop._id });
-  await shops.deleteOne({ _id: shop._id, ownerId, deleting: true });
+  try {
+    await database.collection("products").deleteMany({ shopId: shop._id });
+    const result = await shops.deleteOne({ _id: shop._id, ownerId, deleting: true });
+    if (result.deletedCount !== 1) {
+      throw new HttpError(404, "Shop not found.");
+    }
+  } catch (error) {
+    await shops.updateOne(
+      { _id: shop._id, ownerId, deleting: true },
+      { $set: { deleting: false, updatedAt: new Date() } },
+    );
+    throw error;
+  }
 }
 
 export async function deleteShop(database, client, shopId, ownerId) {
