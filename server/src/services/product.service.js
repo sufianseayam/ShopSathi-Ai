@@ -68,6 +68,68 @@ export async function listProducts(database, shop, query) {
   };
 }
 
+function customerProductFilter(shopId) {
+  return {
+    shopId,
+    $or: [
+      { availability: "available", stockQuantity: { $gt: 0 } },
+      { availability: "preorder" },
+      { availability: { $exists: false }, stockQuantity: { $gt: 0 } },
+    ],
+  };
+}
+
+export async function listCustomerProducts(database, shop, query) {
+  const page = Number(query.page || 1);
+  const limit = Number(query.limit || 12);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new HttpError(400, "Page must be positive and limit must be between 1 and 100.");
+  }
+
+  const visibility = customerProductFilter(shop._id);
+  const conditions = [{ $or: visibility.$or }];
+  const term = query.search?.trim();
+  const category = query.category?.trim();
+  if (term) {
+    const pattern = new RegExp(escapeRegex(term), "i");
+    conditions.push({
+      $or: [
+        { name: pattern },
+        { description: pattern },
+        { category: pattern },
+        { brand: pattern },
+      ],
+    });
+  }
+  const filter = { shopId: shop._id, $and: conditions };
+  if (category) filter.category = category;
+
+  const collection = database.collection("products");
+  const [products, total, categories] = await Promise.all([
+    collection.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+    collection.countDocuments(filter),
+    collection.distinct("category", customerProductFilter(shop._id)),
+  ]);
+
+  return {
+    products,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    categories: categories.filter(Boolean).sort(),
+  };
+}
+
+export async function findCustomerProduct(database, shop, productId) {
+  const product = await database.collection("products").findOne({
+    shopId: shop._id,
+    _id: parseObjectId(productId, "Product ID"),
+    $or: customerProductFilter(shop._id).$or,
+  });
+  if (!product) {
+    throw new HttpError(404, "Product not found.");
+  }
+  return product;
+}
+
 export async function findOwnedProduct(database, shop, productId) {
   const product = await database.collection("products").findOne({
     _id: parseObjectId(productId, "Product ID"),

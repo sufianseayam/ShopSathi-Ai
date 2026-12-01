@@ -5,7 +5,7 @@ import { requireShopOwner } from "../middleware/auth.js";
 import { createUploadMiddleware } from "../middleware/upload.js";
 
 export function createProductRoutes({ database, requireAuth }) {
-  const router = Router();
+  const router = Router({ mergeParams: true });
   const controller = createProductController({ database });
   const upload = createImageUploadController();
 
