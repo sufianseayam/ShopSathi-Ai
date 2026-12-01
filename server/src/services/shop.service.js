@@ -73,6 +73,44 @@ export async function listShops(database, ownerId) {
   }));
 }
 
+export async function listCustomerShops(database) {
+  const shops = await database.collection("shops")
+    .find({ deleting: { $ne: true } })
+    .project({ ownerId: 0, deleting: 0 })
+    .sort({ createdAt: -1 })
+    .toArray();
+  const counts = await database.collection("products").aggregate([
+    {
+      $match: {
+        shopId: { $in: shops.map(({ _id }) => _id) },
+        $or: [
+          { availability: "available", stockQuantity: { $gt: 0 } },
+          { availability: "preorder" },
+          { availability: { $exists: false }, stockQuantity: { $gt: 0 } },
+        ],
+      },
+    },
+    { $group: { _id: "$shopId", count: { $sum: 1 } } },
+  ]).toArray();
+  const countByShop = new Map(counts.map(({ _id, count }) => [_id.toString(), count]));
+
+  return shops.map((shop) => ({
+    ...shop,
+    productCount: countByShop.get(shop._id.toString()) || 0,
+  }));
+}
+
+export async function findCustomerShop(database, shopId) {
+  const shop = await database.collection("shops").findOne(
+    { _id: parseObjectId(shopId, "Shop ID"), deleting: { $ne: true } },
+    { projection: { ownerId: 0, deleting: 0 } },
+  );
+  if (!shop) {
+    throw new HttpError(404, "Shop not found.");
+  }
+  return shop;
+}
+
 export async function getShop(database, shopId, ownerId) {
   const shop = await findOwnedShop(database, shopId, ownerId);
   const productCount = await database.collection("products").countDocuments({ shopId: shop._id });

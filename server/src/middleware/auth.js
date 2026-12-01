@@ -27,3 +27,11 @@ export function requireShopOwner(request, response, next) {
 
   return next();
 }
+
+export function requireCustomer(request, response, next) {
+  if (request.authUser?.role !== "customer") {
+    return next(new HttpError(403, "Customer access is required."));
+  }
+
+  return next();
+}
