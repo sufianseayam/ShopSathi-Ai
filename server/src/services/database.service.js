@@ -8,5 +8,6 @@ export async function ensureIndexes(database) {
       { shopId: 1, sku: 1 },
       { unique: true, partialFilterExpression: { sku: { $type: "string" } } },
     ),
+    database.collection("orders").createIndex({ buyerId: 1, createdAt: -1 }),
   ]);
 }

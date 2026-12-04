@@ -114,10 +114,10 @@ export function ProductForm({ shopId, product }) {
           <Field label="SKU" error={errors.sku?.message}>
             <input className={fieldClass} placeholder="Unique stock keeping unit (optional)" {...register("sku", { maxLength: { value: 100, message: "Use 100 characters or fewer." } })} />
           </Field>
-          <Field label="Price (BDT)" error={errors.price?.message}>
+          <Field label="Price (USD)" error={errors.price?.message}>
             <input type="number" step="0.01" min="0" className={fieldClass} placeholder="0.00" {...register("price", { required: "Price is required.", valueAsNumber: true, min: { value: 0, message: "Price cannot be negative." }, validate: (value) => Number.isFinite(value) || "Enter a valid price." })} />
           </Field>
-          <Field label="Discount price (BDT)" error={errors.discountPrice?.message}>
+          <Field label="Discount price (USD)" error={errors.discountPrice?.message}>
             <input type="number" step="0.01" min="0" className={fieldClass} placeholder="Optional" {...register("discountPrice", { setValueAs: (value) => value === "" ? "" : Number(value), min: { value: 0, message: "Discount price cannot be negative." }, validate: (value, formValues) => value === "" || Number(value) <= Number(formValues.price) || "Discount must not exceed the regular price." })} />
           </Field>
           <Field label="Stock quantity" error={errors.stockQuantity?.message}>

@@ -1,3 +1,4 @@
+import Stripe from "stripe";
 import { createApp } from "./app.js";
 import { createAuth } from "./config/auth.js";
 import { connectDatabase } from "./config/database.js";
@@ -8,7 +9,8 @@ async function startServer() {
   const { client, database } = await connectDatabase(env.mongodbUri);
   await ensureIndexes(database);
   const auth = createAuth(database, client);
-  const app = createApp(auth, database, client);
+  const stripe = env.stripeSecretKey ? new Stripe(env.stripeSecretKey) : null;
+  const app = createApp(auth, database, client, stripe);
 
   app.listen(env.port, () => {
     console.log(`ShopSathi AI API listening on http://localhost:${env.port}`);

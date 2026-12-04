@@ -30,10 +30,10 @@ export async function apiRequest(path, { body, headers, ...options } = {}) {
   return data;
 }
 
-export function formatPrice(value) {
+export function formatPrice(value, currency = "USD") {
   return new Intl.NumberFormat("en-BD", {
     style: "currency",
-    currency: "BDT",
+    currency,
     maximumFractionDigits: 2,
   }).format(value || 0);
 }

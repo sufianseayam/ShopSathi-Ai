@@ -1,6 +1,6 @@
 # ShopSathi AI
 
-ShopSathi AI is an AI-powered, multilingual customer support platform for e-commerce businesses. This repository starts with separate Next.js and Express applications. AI features, chatbot workflows, and dashboards are intentionally out of scope for this initialization.
+ShopSathi AI is an AI-powered, multilingual customer support platform for e-commerce businesses. It includes shop and product management, customer product browsing, and Stripe-hosted one-time checkout. AI features and chatbot workflows are not implemented yet.
 
 ## Requirements
 
@@ -85,13 +85,27 @@ The local `MONGODB_URI` in `server/.env` must include `?replicaSet=rs0`.
 
 Better Auth runs in the Express backend using the official MongoDB adapter and email/password authentication. The backend uses one native `MongoClient` connection for the adapter. Auth endpoints are mounted at `/api/auth/*` before JSON parsing, and the React client uses Better Auth's official methods and cookie-based sessions.
 
-The client includes `/login` and `/signup` pages. New users can select either `Shop Owner` or `Customer`; customers are the users who place orders. The selected role is stored on the Better Auth user record, validated by the server, and sent to a role-specific placeholder (`/owner` or `/customer`) after signup and login. Role-specific product dashboards and APIs are not implemented yet. Google sign-in is not enabled yet and can be added later with server-side OAuth credentials. This separate Express backend is the authentication server; do not add a second Better Auth handler to Next.js.
+The client includes `/login` and `/signup` pages. New users can select either `Shop Owner` or `Customer`; the selected role is stored on the Better Auth user record and validated by the server. Shop owners manage shops and products in `/dashboard`; customers browse active shop catalogs and check out from `/customer`. Google sign-in is not enabled yet and can be added later with server-side OAuth credentials. This separate Express backend is the authentication server; do not add a second Better Auth handler to Next.js.
 
 Shop Owners can continue from `/owner` into the protected `/dashboard` shop and product management area. Shop CRUD is available under `/api/shops`; product CRUD is nested under `/api/shops/:shopId/products`. Both APIs require a Better Auth Shop Owner session and scope every operation to the session user.
 
 For ImgBB image uploads, set `IMGBB_API_KEY` in `server/.env`. Product images are uploaded to ImgBB and associated with the owner and shop in the application. The ImgBB deletion URLs are stored privately in MongoDB and are not returned to the client. Upload requests accept up to five JPG, PNG, or WebP files, maximum 5 MB each.
 
 Self-selected owner registration is enabled: anyone can choose Shop Owner during public signup. The role is immutable through Better Auth's user-update endpoint after account creation. Any future owner-only API or data access must also enforce the role on the server; a frontend route is not an authorization boundary.
+
+## Stripe checkout
+
+Customer purchases use Stripe-hosted Checkout in test mode by default when configured. Product prices and charges are USD. Checkout reserves stock for up to 35 minutes; the signed webhook marks successful orders as paid or releases stock after an expired session. Payments are collected on the ShopSathi Stripe account; seller payouts are not automated, so ShopSathi is responsible for any separate settlement process. Live keys are rejected unless `STRIPE_LIVE_MODE=true` is explicitly set.
+
+Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `server/.env`. Get the test secret key from the Stripe Dashboard; never expose it through a `NEXT_PUBLIC_` variable. `STRIPE_SHIPPING_COUNTRIES` is a comma-separated ISO country list and defaults to `BD,US`.
+
+For local webhook testing, install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run:
+
+```bash
+stripe listen --forward-to localhost:5001/api/stripe/webhook
+```
+
+Copy the `whsec_...` signing secret printed by the CLI into `STRIPE_WEBHOOK_SECRET`, then restart the backend. Use Stripe test card `4242 4242 4242 4242` with any future expiry and any CVC. Configure and activate a live Stripe account before accepting real payments; the currently connected MCP account is test mode.
 
 Keep the backend `PORT` and `BETTER_AUTH_URL` on the same port, and set the frontend `NEXT_PUBLIC_API_URL` to that backend URL. The provided local defaults use port `5001` because port `5000` may be occupied by macOS services.
 

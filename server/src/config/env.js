@@ -36,6 +36,15 @@ if (authPort !== port) {
   throw new Error(`BETTER_AUTH_URL port (${authPort}) must match PORT (${port}).`);
 }
 
+const stripeSecretKey = process.env.STRIPE_SECRET_KEY?.trim() || "";
+const stripeLiveMode = process.env.STRIPE_LIVE_MODE === "true";
+if (stripeSecretKey && !stripeSecretKey.startsWith("sk_test_") && !stripeSecretKey.startsWith("sk_live_")) {
+  throw new Error("STRIPE_SECRET_KEY must be a Stripe secret key.");
+}
+if (stripeSecretKey.startsWith("sk_live_") !== stripeLiveMode) {
+  throw new Error("Set STRIPE_LIVE_MODE=true only when using a live Stripe secret key.");
+}
+
 export const env = {
   port,
   mongodbUri,
@@ -43,4 +52,15 @@ export const env = {
   betterAuthUrl,
   clientUrl: required("CLIENT_URL"),
   imgbbApiKey: process.env.IMGBB_API_KEY?.trim() || "",
+  stripeSecretKey,
+  stripeLiveMode,
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET?.trim() || "",
+  stripeShippingCountries: (process.env.STRIPE_SHIPPING_COUNTRIES || "BD,US")
+    .split(",")
+    .map((country) => country.trim().toUpperCase())
+    .filter(Boolean),
 };
+
+if (env.stripeShippingCountries.some((country) => !/^[A-Z]{2}$/.test(country))) {
+  throw new Error("STRIPE_SHIPPING_COUNTRIES must be a comma-separated list of ISO 3166-1 alpha-2 country codes.");
+}

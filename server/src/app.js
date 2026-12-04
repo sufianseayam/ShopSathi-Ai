@@ -2,10 +2,11 @@ import cors from "cors";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
 import { env } from "./config/env.js";
+import { createStripeWebhookController } from "./controllers/stripe-webhook.controller.js";
 import apiRoutes from "./routes/api.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
-export function createApp(auth, database, client) {
+export function createApp(auth, database, client, stripe) {
   const app = express();
 
   app.use(
@@ -16,8 +17,13 @@ export function createApp(auth, database, client) {
   );
 
   app.all("/api/auth/*", toNodeHandler(auth));
+  app.post(
+    "/api/stripe/webhook",
+    express.raw({ type: "application/json" }),
+    createStripeWebhookController({ database, stripe, webhookSecret: env.stripeWebhookSecret }),
+  );
   app.use(express.json());
-  app.use("/api", apiRoutes({ auth, database, client }));
+  app.use("/api", apiRoutes({ auth, database, client, stripe }));
   app.use((request, response) => {
     response.status(404).json({ error: "Route not found" });
   });
