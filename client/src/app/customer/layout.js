@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Store } from "lucide-react";
+import { ClipboardList, Store } from "lucide-react";
 import { LoadingState } from "@/components/dashboard-ui";
 import { authClient } from "@/lib/auth-client";
 
@@ -35,6 +35,14 @@ export default function CustomerLayout({ children }) {
           </Link>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-slate-500 sm:block">Hello, {session.user.name}</span>
+            <Link
+              href="/customer/orders"
+              title="Your orders"
+              aria-label="Your orders"
+              className="grid size-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:border-blue-200 hover:text-blue-700"
+            >
+              <ClipboardList size={18} />
+            </Link>
             <button
               type="button"
               onClick={async () => {

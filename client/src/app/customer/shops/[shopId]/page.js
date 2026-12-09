@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Package, Search, Store } from "lucide-react";
 import { EmptyState, ErrorMessage, LoadingState } from "@/components/dashboard-ui";
+import { CustomerChat } from "@/components/customer-chat";
 import { apiRequest, formatPrice } from "@/lib/api";
 
 export default function CustomerShopPage() {
@@ -140,7 +141,7 @@ export default function CustomerShopPage() {
                 </Link>
               ))}
             </div>
-            {result.pagination.totalPages > 1 && (
+            {(result.pagination?.totalPages || 0) > 1 && (
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <p className="text-sm text-slate-500">Page {page} of {result.pagination.totalPages}</p>
                 <div className="flex gap-2">
@@ -171,6 +172,8 @@ export default function CustomerShopPage() {
           />
         )}
       </section>
+
+      <CustomerChat shopId={shopId} />
     </div>
   );
 }

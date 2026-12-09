@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, Boxes } from "lucide-react";
+import { OwnerConversations } from "@/components/owner-conversations";
 import { ShopForm } from "@/components/shop-form";
 import { ErrorMessage, LoadingState } from "@/components/dashboard-ui";
 import { apiRequest } from "@/lib/api";
@@ -29,6 +30,7 @@ export default function ShopDetailsPage() {
         <Link href={`/dashboard/shops/${shop._id}/products`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"><Boxes size={17} /> View products <ArrowRight size={16} /></Link>
       </div>
       <ShopForm shop={shop} onShopSaved={setShop} />
+      <OwnerConversations shopId={shopId} />
     </div>
   );
 }

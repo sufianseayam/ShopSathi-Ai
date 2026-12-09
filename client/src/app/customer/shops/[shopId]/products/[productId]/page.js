@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, LoaderCircle, Package, Store } from "lucide-react";
+import { ArrowLeft, CreditCard, LoaderCircle, Package, Store } from "lucide-react";
 import { ErrorMessage, LoadingState } from "@/components/dashboard-ui";
 import { apiRequest, formatPrice } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -17,7 +17,9 @@ export default function CustomerProductPage() {
   const [error, setError] = useState("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [submittingPayment, setSubmittingPayment] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [orderConfirmation, setOrderConfirmation] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [name, setName] = useState("");
@@ -60,6 +62,14 @@ export default function CustomerProductPage() {
   async function submitOrder(event) {
     event.preventDefault();
     setOrderError("");
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+      setOrderError("Enter a valid quantity.");
+      return;
+    }
+    if (selectedVariants.some(({ option }) => !option)) {
+      setOrderError("Choose an option for each product variant before continuing.");
+      return;
+    }
     setSubmittingOrder(true);
     try {
       const result = await apiRequest("/customer/orders", {
@@ -81,6 +91,38 @@ export default function CustomerProductPage() {
       setOrderError(requestError.message);
     } finally {
       setSubmittingOrder(false);
+    }
+  }
+
+  async function startStripeCheckout() {
+    setPaymentError("");
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+      setPaymentError("Enter a valid quantity.");
+      return;
+    }
+    if (selectedVariants.some(({ option }) => !option)) {
+      setPaymentError("Choose an option for each product variant before continuing.");
+      return;
+    }
+    if (Number(quantity) > 10) {
+      setPaymentError("Online checkout supports up to 10 units per payment.");
+      return;
+    }
+    setSubmittingPayment(true);
+    try {
+      const result = await apiRequest("/customer/checkout", {
+        method: "POST",
+        body: {
+          shopId,
+          productId,
+          quantity: Number(quantity),
+          selectedVariants,
+        },
+      });
+      window.location.assign(result.url);
+    } catch (requestError) {
+      setPaymentError(requestError.message);
+      setSubmittingPayment(false);
     }
   }
 
@@ -128,19 +170,71 @@ export default function CustomerProductPage() {
               <div className="mt-7 space-y-4 border-t border-slate-100 pt-6">
                 <h2 className="font-bold text-slate-950">Options</h2>
                 {product.variants.map((variant) => (
-                  <div key={variant.name}>
-                    <p className="text-sm font-semibold text-slate-700">{variant.name}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {variant.options.map((option) => (
-                        <span key={option} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600">{option}</span>
-                      ))}
-                    </div>
-                  </div>
+                  <label key={variant.name} className="block text-sm font-semibold text-slate-700">
+                    {variant.name}
+                    <select
+                      required
+                      value={selectedVariants.find(({ name }) => name === variant.name)?.option || ""}
+                      onChange={(event) => setSelectedVariants((current) => current.map((selection) => (
+                        selection.name === variant.name ? { ...selection, option: event.target.value } : selection
+                      )))}
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500"
+                    >
+                      <option value="">Choose {variant.name.toLowerCase()}</option>
+                      {variant.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  </label>
                 ))}
               </div>
             )}
 
             <div className="mt-8 border-t border-slate-100 pt-6">
+              <label className="block max-w-40 text-sm font-semibold text-slate-700">
+                Quantity
+                <input
+                  type="number"
+                  min="1"
+                  max={product.availability === "preorder" ? 100 : product.stockQuantity}
+                  required
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500"
+                />
+              </label>
+              <p className="mt-3 text-sm font-bold text-slate-900">
+                Estimated total: {formatPrice((product.discountPrice ?? product.price) * Number(quantity || 0))}
+              </p>
+              {!orderConfirmation && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {product.availability === "preorder" ? (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                      Online payment is not available for pre-orders. Send an order request and the shop will follow up.
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startStripeCheckout}
+                      disabled={submittingPayment || submittingOrder}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3.5 font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {submittingPayment ? <LoaderCircle size={17} className="animate-spin" /> : <CreditCard size={17} />}
+                      {submittingPayment ? "Opening secure checkout…" : "Pay securely with Stripe"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderError("");
+                      setPaymentError("");
+                      setCheckoutOpen((open) => !open);
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-5 py-3.5 font-bold text-slate-800 hover:border-blue-300 hover:text-blue-700"
+                  >
+                    {checkoutOpen ? "Close order request" : "Request without payment"}
+                  </button>
+                </div>
+              )}
+              <ErrorMessage>{paymentError}</ErrorMessage>
               {orderConfirmation ? (
                 <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
                   <h2 className="font-bold text-emerald-900">Order request sent</h2>
@@ -151,16 +245,6 @@ export default function CustomerProductPage() {
                 </div>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOrderError("");
-                      setCheckoutOpen((open) => !open);
-                    }}
-                    className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-white transition hover:bg-orange-600"
-                  >
-                    {checkoutOpen ? "Close checkout" : "Checkout"}
-                  </button>
                   {checkoutOpen && (
                     <form onSubmit={submitOrder} className="mt-5 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
                       <div>
@@ -169,34 +253,6 @@ export default function CustomerProductPage() {
                           No payment is collected here. The shop will contact you to confirm availability and payment.
                         </p>
                       </div>
-                      <label className="block text-sm font-semibold text-slate-700">
-                        Quantity
-                        <input
-                          type="number"
-                          min="1"
-                          max={product.availability === "preorder" ? 100 : product.stockQuantity}
-                          required
-                          value={quantity}
-                          onChange={(event) => setQuantity(event.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                        />
-                      </label>
-                      {product.variants?.map((variant) => (
-                        <label key={variant.name} className="block text-sm font-semibold text-slate-700">
-                          {variant.name}
-                          <select
-                            required
-                            value={selectedVariants.find(({ name: variantName }) => variantName === variant.name)?.option || ""}
-                            onChange={(event) => setSelectedVariants((current) => current.map((selection) => (
-                              selection.name === variant.name ? { ...selection, option: event.target.value } : selection
-                            )))}
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-                          >
-                            <option value="">Choose {variant.name.toLowerCase()}</option>
-                            {variant.options.map((option) => <option key={option} value={option}>{option}</option>)}
-                          </select>
-                        </label>
-                      ))}
                       <label className="block text-sm font-semibold text-slate-700">
                         Your name
                         <input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
@@ -213,9 +269,6 @@ export default function CustomerProductPage() {
                         Note for the shop (optional)
                         <textarea maxLength={1000} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
                       </label>
-                      <p className="text-sm font-bold text-slate-900">
-                        Estimated total: {formatPrice((product.discountPrice ?? product.price) * Number(quantity || 0))}
-                      </p>
                       <ErrorMessage>{orderError}</ErrorMessage>
                       <button
                         type="submit"

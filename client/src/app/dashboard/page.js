@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Boxes, Package, Plus, Store } from "lucide-react";
 import { apiRequest, formatPrice } from "@/lib/api";
 import { EmptyState, ErrorMessage, LoadingState } from "@/components/dashboard-ui";
+import { OwnerInbox } from "@/components/owner-inbox";
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null);
@@ -62,6 +63,7 @@ export default function DashboardPage() {
           </section>
         </>
       )}
+      <OwnerInbox />
     </div>
   );
 }
