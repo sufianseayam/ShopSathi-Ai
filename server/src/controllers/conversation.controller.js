@@ -2,7 +2,7 @@ import { z } from "zod";
 import { asyncHandler } from "../utils/async-handler.js";
 import { HttpError } from "../utils/http-error.js";
 import { parseObjectId, parseOrThrow } from "../utils/validation.js";
-import { findOwnedShop } from "../services/shop.service.js";
+import { findOwnedShop, listShops } from "../services/shop.service.js";
 import { createGeminiService } from "../services/gemini.service.js";
 import {
   buildReplyPrompt,
@@ -89,10 +89,13 @@ export function createConversationController({ database, gemini, geminiModel, ge
 
       const availableProducts = await products.find({
         shopId,
-        stockQuantity: { $gt: 0 },
-        availability: { $ne: "unavailable" },
+        $or: [
+          { availability: "available", stockQuantity: { $gt: 0 } },
+          { availability: "preorder" },
+          { availability: { $exists: false }, stockQuantity: { $gt: 0 } },
+        ],
       })
-        .project({ name: 1, description: 1, category: 1, brand: 1, price: 1, discountPrice: 1, stockQuantity: 1, sku: 1, variants: 1 })
+        .project({ name: 1, description: 1, category: 1, brand: 1, price: 1, discountPrice: 1, stockQuantity: 1, availability: 1, sku: 1, variants: 1 })
         .sort({ updatedAt: -1, createdAt: -1 })
         .limit(geminiMaxProducts)
         .toArray();
@@ -143,6 +146,27 @@ export function createConversationController({ database, gemini, geminiModel, ge
         .limit(100)
         .toArray();
       response.json({ conversations: results });
+    }),
+
+    listAllOwnerConversations: asyncHandler(async (request, response) => {
+      const shopsList = await listShops(database, request.authUser.id);
+      if (!shopsList.length) {
+        response.json({ conversations: [] });
+        return;
+      }
+
+      const shopNames = new Map(shopsList.map((shop) => [shop._id.toString(), shop.name]));
+      const results = await conversations.find({ shopId: { $in: shopsList.map((shop) => shop._id) } })
+        .project({ shopId: 1, customerId: 1, customer: 1, messages: { $slice: -1 }, summary: 1, createdAt: 1, updatedAt: 1 })
+        .sort({ updatedAt: -1 })
+        .limit(100)
+        .toArray();
+      response.json({
+        conversations: results.map((conversation) => ({
+          ...conversation,
+          shopName: shopNames.get(conversation.shopId.toString()) || "Shop",
+        })),
+      });
     }),
 
     getOwnerConversation: asyncHandler(async (request, response) => {

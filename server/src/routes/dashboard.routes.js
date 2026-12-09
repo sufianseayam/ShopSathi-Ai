@@ -16,6 +16,7 @@ export function createDashboardRoutes({ database, requireAuth, gemini }) {
 
   router.use(requireAuth, requireShopOwner);
   router.get("/summary", controller.summary);
+  router.get("/conversations", conversations.listAllOwnerConversations);
   router.get("/shops/:shopId/conversations", conversations.listOwnerConversations);
   router.get("/shops/:shopId/conversations/:conversationId", conversations.getOwnerConversation);
   router.post("/shops/:shopId/conversations/:conversationId/summary", conversations.summarizeOwnerConversation);

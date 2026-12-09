@@ -15,7 +15,7 @@ test("shop context includes only chat-safe shop and product fields", () => {
 
   assert.deepEqual(context, {
     shop: { name: "North Shop", description: "Local goods", category: "Retail" },
-    products: [{ name: "Mug", description: "Ceramic mug", category: "Kitchen", brand: "Maker", priceUsd: 10, regularPriceUsd: 12, stockQuantity: 3, sku: "", variants: [{ name: "Color", options: ["Blue"] }] }],
+    products: [{ name: "Mug", description: "Ceramic mug", category: "Kitchen", brand: "Maker", priceUsd: 10, regularPriceUsd: 12, stockQuantity: 3, availability: "available", sku: "", variants: [{ name: "Color", options: ["Blue"] }] }],
   });
   assert.equal(JSON.stringify(context).includes("ownerId"), false);
   assert.equal(JSON.stringify(context).includes("secret-product-id"), false);
