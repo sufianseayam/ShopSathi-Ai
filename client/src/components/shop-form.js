@@ -9,10 +9,12 @@ import { ErrorMessage } from "@/components/dashboard-ui";
 
 const fieldClass = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
 
-export function ShopForm({ shop }) {
+export function ShopForm({ shop, onShopSaved }) {
+  const [currentShop, setCurrentShop] = useState(shop);
   const [logoFile, setLogoFile] = useState(null);
   const [logoRemoved, setLogoRemoved] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [serverNotice, setServerNotice] = useState("");
   const [createdShopId, setCreatedShopId] = useState("");
   const [logoPreview, setLogoPreview] = useState(null);
   const {
@@ -45,22 +47,23 @@ export function ShopForm({ shop }) {
 
   async function onSubmit(values) {
     setServerError("");
+    setServerNotice("");
     setCreatedShopId("");
     const body = {
       ...values,
       email: values.email.trim(),
       website: values.website.trim(),
       facebookPage: values.facebookPage.trim(),
-      logo: shop?.logo && !logoRemoved && !logoFile ? shop.logo : null,
+      logo: currentShop?.logo && !logoRemoved && !logoFile ? currentShop.logo : null,
     };
 
     try {
       let savedShop;
-      if (shop) {
+      if (currentShop) {
         if (logoFile) {
           const formData = new FormData();
           formData.append("images", logoFile);
-          const upload = await apiRequest(`/shops/${shop._id}/logo`, {
+          const upload = await apiRequest(`/shops/${currentShop._id}/logo`, {
             method: "POST",
             body: formData,
           });
@@ -68,7 +71,13 @@ export function ShopForm({ shop }) {
         } else if (logoRemoved) {
           body.logo = null;
         }
-        savedShop = (await apiRequest(`/shops/${shop._id}`, { method: "PATCH", body })).shop;
+        const result = await apiRequest(`/shops/${currentShop._id}`, { method: "PATCH", body });
+        savedShop = result.shop;
+        setCurrentShop(savedShop);
+        setLogoFile(null);
+        setLogoRemoved(false);
+        onShopSaved?.(savedShop);
+        setServerNotice(result.warning || "Shop details saved.");
       } else {
         savedShop = (await apiRequest("/shops", { method: "POST", body })).shop;
         setCreatedShopId(savedShop._id);
@@ -86,20 +95,20 @@ export function ShopForm({ shop }) {
         }
       }
 
-      window.location.assign(`/dashboard/shops/${savedShop._id}`);
+      if (!currentShop) window.location.assign(`/dashboard/shops/${savedShop._id}`);
     } catch (error) {
       setServerError(error instanceof Error ? error.message : "Could not save this shop.");
     }
   }
 
-  const shownLogo = logoPreview || (!logoRemoved ? shop?.logo?.url : null);
+  const shownLogo = logoPreview || (!logoRemoved ? currentShop?.logo?.url : null);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-7">
       <div className="flex items-start gap-4">
         <Link href="/dashboard/shops" aria-label="Back to shops" className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:text-blue-700"><ArrowLeft size={18} /></Link>
         <div>
-          <h2 className="text-2xl font-black tracking-tight text-slate-950">{shop ? "Shop details" : "Create a shop"}</h2>
+          <h2 className="text-2xl font-black tracking-tight text-slate-950">{currentShop ? "Shop details" : "Create a shop"}</h2>
           <p className="mt-1 text-sm text-slate-500">Set up the details customers will use to recognize your shop.</p>
         </div>
       </div>
@@ -163,6 +172,7 @@ export function ShopForm({ shop }) {
           </div>
         </div>
         <div className="mt-6"><ErrorMessage>{serverError}</ErrorMessage></div>
+        {serverNotice && <p role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{serverNotice}</p>}
         {createdShopId && serverError && (
           <Link href={`/dashboard/shops/${createdShopId}`} className="mt-3 inline-block text-sm font-bold text-blue-700 hover:underline">
             Shop created. Open it to finish setup.
@@ -171,7 +181,7 @@ export function ShopForm({ shop }) {
         <div className="mt-7 flex justify-end">
           <button type="submit" disabled={isSubmitting} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-6 py-3 font-bold text-white transition hover:bg-blue-800 disabled:opacity-60">
             {isSubmitting && <LoaderCircle size={17} className="animate-spin" />}
-            {isSubmitting ? "Saving…" : shop ? "Save changes" : "Create shop"}
+            {isSubmitting ? "Saving…" : currentShop ? "Save changes" : "Create shop"}
           </button>
         </div>
       </div>

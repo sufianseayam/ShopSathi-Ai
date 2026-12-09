@@ -28,7 +28,7 @@ export default function ShopDetailsPage() {
         <div><p className="text-sm font-semibold text-blue-700">{shop.productCount} products</p><h2 className="mt-1 text-xl font-black text-slate-950">Manage products for {shop.name}</h2></div>
         <Link href={`/dashboard/shops/${shop._id}/products`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"><Boxes size={17} /> View products <ArrowRight size={16} /></Link>
       </div>
-      <ShopForm shop={shop} />
+      <ShopForm shop={shop} onShopSaved={setShop} />
     </div>
   );
 }

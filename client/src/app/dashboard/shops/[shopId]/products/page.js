@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, PackagePlus, Pencil, Search, Trash2 } from "lucide-react";
 import { apiRequest, formatPrice } from "@/lib/api";
 import { EmptyState, ErrorMessage, LoadingState } from "@/components/dashboard-ui";
@@ -18,6 +18,7 @@ export default function ShopProductsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const shopRef = useRef(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -31,8 +32,9 @@ export default function ShopProductsPage() {
     setLoading(true);
     setError("");
     try {
+      const cachedShop = shopRef.current?.shopId === shopId ? shopRef.current.shop : null;
       const [shopResult, productResult] = await Promise.all([
-        shop ? Promise.resolve({ shop }) : apiRequest(`/shops/${shopId}`),
+        cachedShop ? Promise.resolve({ shop: cachedShop }) : apiRequest(`/shops/${shopId}`),
         apiRequest(`/shops/${shopId}/products?${new URLSearchParams({
           page: String(page),
           limit: "12",
@@ -51,6 +53,7 @@ export default function ShopProductsPage() {
       ) {
         throw new Error("The server returned an invalid products response. Please try again.");
       }
+      shopRef.current = { shopId, shop: shopResult.shop };
       setShop(shopResult.shop);
       setResult(productResult);
     } catch (requestError) {
@@ -58,7 +61,7 @@ export default function ShopProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [category, page, search, shop, shopId, stockStatus]);
+  }, [category, page, search, shopId, stockStatus]);
 
   useEffect(() => { loadProducts(); }, [loadProducts]);
 
