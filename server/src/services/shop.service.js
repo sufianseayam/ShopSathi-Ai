@@ -1,5 +1,14 @@
+import { ObjectId } from "mongodb";
 import { HttpError } from "../utils/http-error.js";
 import { parseObjectId } from "../utils/validation.js";
+
+function ownerIdFilter(ownerId) {
+  const stringId = String(ownerId?.$oid || ownerId || "");
+  if (/^[a-f\d]{24}$/i.test(stringId)) {
+    return { $in: [stringId, new ObjectId(stringId)] };
+  }
+  return stringId;
+}
 
 function slugBase(name) {
   return name
@@ -30,7 +39,7 @@ async function createUniqueSlug(collection, name, excludeId) {
 export async function findOwnedShop(database, shopId, ownerId, { activeOnly = true } = {}) {
   const filter = {
     _id: parseObjectId(shopId, "Shop ID"),
-    ownerId,
+    ownerId: ownerIdFilter(ownerId),
     ...(activeOnly ? { deleting: { $ne: true } } : {}),
   };
   const shop = await database.collection("shops").findOne(filter);
@@ -48,7 +57,7 @@ export async function createShop(database, ownerId, values) {
   const shop = {
     ...values,
     slug: await createUniqueSlug(collection, values.name),
-    ownerId,
+    ownerId: String(ownerId?.$oid || ownerId),
     createdAt: now,
     updatedAt: now,
   };
@@ -58,7 +67,7 @@ export async function createShop(database, ownerId, values) {
 
 export async function listShops(database, ownerId) {
   const shops = await database.collection("shops")
-    .find({ ownerId, deleting: { $ne: true } })
+    .find({ ownerId: ownerIdFilter(ownerId), deleting: { $ne: true } })
     .sort({ createdAt: -1 })
     .toArray();
   const counts = await database.collection("products").aggregate([
@@ -89,7 +98,7 @@ export async function updateShop(database, shopId, ownerId, values) {
   }
 
   const result = await shops.findOneAndUpdate(
-    { _id: id, ownerId, deleting: { $ne: true } },
+    { _id: id, ownerId: ownerIdFilter(ownerId), deleting: { $ne: true } },
     { $set: { ...values, updatedAt: new Date() } },
     { returnDocument: "after" },
   );
@@ -108,7 +117,7 @@ function isTransactionUnsupported(error) {
 async function deleteShopWithoutTransaction(database, shop, ownerId) {
   const shops = database.collection("shops");
   const locked = await shops.updateOne(
-    { _id: shop._id, ownerId, deleting: { $ne: true } },
+    { _id: shop._id, ownerId: ownerIdFilter(ownerId), deleting: { $ne: true } },
     { $set: { deleting: true, updatedAt: new Date() } },
   );
   if (locked.matchedCount !== 1) {
@@ -116,7 +125,8 @@ async function deleteShopWithoutTransaction(database, shop, ownerId) {
   }
 
   await database.collection("products").deleteMany({ shopId: shop._id });
-  await shops.deleteOne({ _id: shop._id, ownerId, deleting: true });
+  await database.collection("conversations").deleteMany({ shopId: shop._id });
+  await shops.deleteOne({ _id: shop._id, ownerId: ownerIdFilter(ownerId), deleting: true });
 }
 
 export async function deleteShop(database, client, shopId, ownerId) {
@@ -126,13 +136,14 @@ export async function deleteShop(database, client, shopId, ownerId) {
   try {
     await session.withTransaction(async () => {
       const result = await database.collection("shops").deleteOne(
-        { _id: shop._id, ownerId },
+        { _id: shop._id, ownerId: ownerIdFilter(ownerId) },
         { session },
       );
       if (result.deletedCount !== 1) {
         throw new HttpError(404, "Shop not found.");
       }
       await database.collection("products").deleteMany({ shopId: shop._id }, { session });
+      await database.collection("conversations").deleteMany({ shopId: shop._id }, { session });
     });
   } catch (error) {
     if (!isTransactionUnsupported(error)) {

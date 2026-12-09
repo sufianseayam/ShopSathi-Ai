@@ -32,7 +32,7 @@ try {
 }
 
 const authPort = Number(authUrl.port || (authUrl.protocol === "https:" ? 443 : 80));
-if (authPort !== port) {
+if (!process.env.VERCEL && authPort !== port) {
   throw new Error(`BETTER_AUTH_URL port (${authPort}) must match PORT (${port}).`);
 }
 
@@ -55,6 +55,10 @@ export const env = {
   stripeSecretKey,
   stripeLiveMode,
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET?.trim() || "",
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || "",
+  // gemini-2.5-flash is no longer available to new API users.
+  geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
+  geminiMaxProducts: 50,
   stripeShippingCountries: (process.env.STRIPE_SHIPPING_COUNTRIES || "BD,US")
     .split(",")
     .map((country) => country.trim().toUpperCase())

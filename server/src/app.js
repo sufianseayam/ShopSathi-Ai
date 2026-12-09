@@ -6,7 +6,7 @@ import { createStripeWebhookController } from "./controllers/stripe-webhook.cont
 import apiRoutes from "./routes/api.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
-export function createApp(auth, database, client, stripe) {
+export function createApp(auth, database, client, stripe, gemini) {
   const app = express();
 
   app.use(
@@ -23,7 +23,7 @@ export function createApp(auth, database, client, stripe) {
     createStripeWebhookController({ database, stripe, webhookSecret: env.stripeWebhookSecret }),
   );
   app.use(express.json());
-  app.use("/api", apiRoutes({ auth, database, client, stripe }));
+  app.use("/api", apiRoutes({ auth, database, client, stripe, gemini }));
   app.use((request, response) => {
     response.status(404).json({ error: "Route not found" });
   });

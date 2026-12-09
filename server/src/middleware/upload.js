@@ -7,7 +7,8 @@ export function createUploadMiddleware(maxCount = 5) {
     storage: multer.memoryStorage(),
     limits: {
       files: maxCount,
-      fileSize: 5 * 1024 * 1024,
+      // Leave headroom under Vercel's 4.5 MB function request payload limit.
+      fileSize: 4 * 1024 * 1024,
       fields: 0,
     },
     fileFilter(request, file, callback) {

@@ -60,6 +60,26 @@ export function createCustomerController({ database, stripe }) {
       response.json({ products: results });
     }),
 
+    getProduct: asyncHandler(async (request, response) => {
+      const shopId = parseObjectId(request.params.shopId, "Shop ID");
+      const productId = parseObjectId(request.params.productId, "Product ID");
+      const shop = await shops.findOne(
+        { _id: shopId, deleting: { $ne: true } },
+        { projection: { _id: 1 } },
+      );
+      if (!shop) throw new HttpError(404, "Shop not found.");
+
+      const product = await products.findOne({
+        _id: productId,
+        shopId,
+        stockQuantity: { $gt: 0 },
+        availability: { $ne: "unavailable" },
+      });
+      if (!product) throw new HttpError(404, "Product not found or unavailable.");
+
+      response.json({ product });
+    }),
+
     createCheckout: asyncHandler(async (request, response) => {
       if (!stripe || !env.stripeWebhookSecret) {
         throw new HttpError(503, "Stripe payments require both API and webhook secrets on the server.");
@@ -113,7 +133,7 @@ export function createCustomerController({ database, stripe }) {
         const baseUrl = env.clientUrl.replace(/\/$/, "");
         const session = await stripe.checkout.sessions.create({
           mode: "payment",
-          payment_method_types: ["card"],
+          allowed_payment_method_types: ["card"],
           client_reference_id: request.authUser.id,
           ...(request.authUser.email ? { customer_email: request.authUser.email } : {}),
           line_items: [{

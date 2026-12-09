@@ -12,7 +12,10 @@ export function createAuthMiddleware(auth) {
         return next(new HttpError(401, "Authentication is required."));
       }
 
-      request.authUser = session.user;
+      request.authUser = {
+        ...session.user,
+        id: String(session.user.id),
+      };
       return next();
     } catch (error) {
       return next(error);

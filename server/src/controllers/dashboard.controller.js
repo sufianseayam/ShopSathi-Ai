@@ -11,11 +11,11 @@ export function createDashboardController(database) {
       const shopNames = new Map(shops.map(({ _id, name }) => [_id.toString(), name]));
 
       if (shopIds.length === 0) {
-        return response.json({ totalShops: 0, totalProducts: 0, totalStock: 0, recentProducts: [] });
+        return response.json({ totalShops: 0, totalProducts: 0, totalStock: 0, recentProducts: [], recentConversations: [] });
       }
 
       const products = database.collection("products");
-      const [totals, recentProducts] = await Promise.all([
+      const [totals, recentProducts, recentConversations] = await Promise.all([
         products.aggregate([
           { $match: { shopId: { $in: shopIds } } },
           { $group: { _id: null, totalProducts: { $sum: 1 }, totalStock: { $sum: "$stockQuantity" } } },
@@ -24,6 +24,11 @@ export function createDashboardController(database) {
           .sort({ createdAt: -1 })
           .limit(5)
           .project({ name: 1, category: 1, price: 1, stockQuantity: 1, images: 1, shopId: 1 })
+          .toArray(),
+        database.collection("conversations").find({ shopId: { $in: shopIds } })
+          .sort({ updatedAt: -1 })
+          .limit(5)
+          .project({ shopId: 1, customerId: 1, customer: 1, summary: 1, messages: { $slice: -1 }, updatedAt: 1 })
           .toArray(),
       ]);
 
@@ -34,6 +39,10 @@ export function createDashboardController(database) {
         recentProducts: recentProducts.map((product) => ({
           ...product,
           shopName: shopNames.get(product.shopId.toString()) || "",
+        })),
+        recentConversations: recentConversations.map((conversation) => ({
+          ...conversation,
+          shopName: shopNames.get(conversation.shopId.toString()) || "",
         })),
       });
     }),
